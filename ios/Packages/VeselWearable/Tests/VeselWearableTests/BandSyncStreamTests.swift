@@ -120,4 +120,65 @@ struct BandSyncStreamTests {
         #expect(try await database.ledger(FetchKind.allCases).allSatisfy { $0.sampleCount > 0 })
         #expect(await band.calls.contains { $0.hasPrefix("delete") } == false)
     }
+
+    /// iOS ending the time mid-write must not cut the write off: a half-written setting leaves the Loop "busy" for good.
+    @Test func aStartedWristWriteFinishesEvenWhenStopped() async throws {
+        await band.hangNext("setWrist")
+        let writing = Task { try await sync.setWrist(.right) }
+        await waitUntil { await band.hangsOpen == 1 }
+        writing.cancel()
+        await band.answerHangs()
+
+        try await writing.value
+        #expect(await band.wrist == .right)
+    }
+
+    @Test func aBusyLoopIsLoggedAsBusyAtTheStepItRefused() async throws {
+        await band.setFailure(.busy)
+        #expect(await sync.sync(.manual) == .failed)
+
+        let run = try #require(try await database.latestSyncRuns(limit: 1).first)
+        #expect(run.isLoopBusy)
+        #expect(run.detail == "Loop busy at sleep")
+    }
+
+    @Test func aLoopBusyForOverAnHourIsRestartedAndReadsAgain() async throws {
+        await band.setFailure(.busy)
+        #expect(await sync.sync(.backgroundRefresh) == .failed)
+        clock.set("2026-10-26T07:30:00Z")
+        #expect(await sync.sync(.backgroundRefresh) == .failed)
+        #expect(await !band.calls.contains("restart"))
+
+        clock.set("2026-10-26T08:01:00Z")
+        #expect(await sync.sync(.backgroundRefresh) == .failed)
+        #expect(await band.calls.filter { $0 == "restart" }.count == 1)
+        let run = try #require(try await database.latestSyncRuns(limit: 1).first)
+        #expect(run.detail == "Loop busy at sleep; Vesel restarted the Loop")
+
+        #expect(await sync.sync(.backgroundRefresh) == .success)
+    }
+
+    @Test func aLoopBusyWithAWorkoutRunningIsNotRestarted() async throws {
+        await band.setFailure(.busy)
+        await band.setWorkoutStatus(.running(since: nil))
+        #expect(await sync.sync(.backgroundRefresh) == .failed)
+        clock.set("2026-10-26T08:30:00Z")
+        #expect(await sync.sync(.backgroundRefresh) == .failed)
+        #expect(await !band.calls.contains("restart"))
+    }
+
+    @Test func aRestartThatDidNotHelpWaitsSixHoursBeforeTheNext() async throws {
+        await band.setFailure(.busy)
+        #expect(await sync.sync(.backgroundRefresh) == .failed)
+        clock.set("2026-10-26T08:01:00Z")
+        #expect(await sync.sync(.backgroundRefresh) == .failed)
+        await band.setFailure(.busy)
+        clock.set("2026-10-26T12:00:00Z")
+        #expect(await sync.sync(.backgroundRefresh) == .failed)
+        #expect(await band.calls.filter { $0 == "restart" }.count == 1)
+
+        clock.set("2026-10-26T14:02:00Z")
+        #expect(await sync.sync(.backgroundRefresh) == .failed)
+        #expect(await band.calls.filter { $0 == "restart" }.count == 2)
+    }
 }
