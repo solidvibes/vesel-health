@@ -20,6 +20,10 @@ public actor BandSync {
     private var wantsLive = false
     private var live: Task<Void, Never>?
     private var liveGeneration = 0
+    /// When a workout last failed to come off the band, by session; it is tried again at most once an hour.
+    private var workoutFailedAt: [String: Date] = [:]
+    /// The read's band step now running, so a failed read can say where it stopped.
+    private var step = ""
     private let liveContinuation: AsyncStream<LiveHeartRate>.Continuation
     /// Live heart rate while it is on. For showing only: never store or log it.
     public nonisolated let liveHeartRate: AsyncStream<LiveHeartRate>
@@ -139,7 +143,39 @@ public actor BandSync {
             await self.pauseLive()
             do {
                 try Task.checkCancellation()
-                try await self.band.firstTimeUse(profile, now: self.clock.now)
+                try await self.uncancellable { try await self.band.firstTimeUse(profile, now: self.clock.now) }
+            } catch {
+                await self.resumeLive()
+                throw error
+            }
+            await self.resumeLive()
+        }
+    }
+
+    /// Changes the band's automatic training detection. The live stream pauses for it and comes back after, also when the
+    /// band refuses. Only the band is written: the caller stores it on the phone once this returns.
+    public func setWorkoutDetection(_ detection: WorkoutDetection) async throws {
+        try await exclusively {
+            await self.pauseLive()
+            do {
+                try Task.checkCancellation()
+                try await self.uncancellable { try await self.band.setWorkoutDetection(detection) }
+            } catch {
+                await self.resumeLive()
+                throw error
+            }
+            await self.resumeLive()
+        }
+    }
+
+    /// Tells the band which wrist it is worn on, once no sync is running. The live stream pauses for it and comes back
+    /// after, also when the band refuses.
+    public func setWrist(_ wrist: WristSide) async throws {
+        try await exclusively {
+            await self.pauseLive()
+            do {
+                try Task.checkCancellation()
+                try await self.uncancellable { try await self.band.setWrist(wrist) }
             } catch {
                 await self.resumeLive()
                 throw error
@@ -157,6 +193,12 @@ public actor BandSync {
     }
 
     // MARK: One band call at a time
+
+    /// A settings write, once started, runs to its end even when the caller is cancelled (iOS ending the time): one cut off
+    /// halfway leaves the Loop answering "busy" to everything until it is restarted.
+    private func uncancellable(_ write: @escaping @Sendable () async throws -> Void) async throws {
+        try await Task { try await write() }.value
+    }
 
     private func exclusively<T: Sendable>(_ work: @Sendable () async throws -> T) async rethrows -> T {
         if busy {
@@ -202,7 +244,10 @@ public actor BandSync {
         let startedAt = clock.now
         guard let runId = try? await database.startSyncRun(trigger, at: startedAt) else { return .failed }
         await pauseLive()
-        let (outcome, detail) = await readBand(wait: wait, progress: progress)
+        var (outcome, detail) = await readBand(wait: wait, progress: progress)
+        if detail?.hasPrefix(SyncDetail.loopBusy) == true, await restartIfStuck() {
+            detail? += SyncDetail.restarted
+        }
         await resumeLive()
         // Recorded even when the sync was stopped: a cancelled task can't write to the database.
         let database = database
@@ -212,6 +257,7 @@ public actor BandSync {
     }
 
     private func readBand(wait: Duration, progress: @escaping @Sendable (SyncStep) async -> Void) async -> (SyncOutcome, String?) {
+        step = ""
         guard let info = try? await database.band() else { return (.failed, SyncDetail.notPaired) }
         if await band.connectionState != .connected { await progress(.waitingForLoop) }
         guard await band.reachable(within: wait) else {
@@ -237,13 +283,37 @@ public actor BandSync {
         } catch is NotStarted {
             return (.unreachable, SyncDetail.didNotStart)
         } catch {
-            outcome = (.failed, Self.describe(error))
+            outcome = (.failed, Self.describe(error, at: step))
         }
         try? await band.stopSync()
         return outcome
     }
 
     private struct NotStarted: Error {}
+
+    private static let restartedAtKey = "band.restartedAt"
+
+    /// A Loop left busy (after a read was cut off) stays busy until it restarts. Once every read for
+    /// `LoopStuck.restartAfter` came back busy and no workout runs, Vesel restarts it, at most once per
+    /// `LoopStuck.restartEvery`. The Loop keeps its data and pairing and reconnects on its own.
+    private func restartIfStuck() async -> Bool {
+        let now = clock.now
+        guard !Task.isCancelled,
+            let runs = try? await database.latestSyncRuns(limit: 200),
+            LoopStuck.since(runs, now: now, grace: LoopStuck.restartAfter) != nil
+        else { return false }
+        if let last = (try? await database.setting(Self.restartedAtKey))?.flatMap(TimeInterval.init),
+            now.timeIntervalSince1970 - last < LoopStuck.restartEvery
+        {
+            return false
+        }
+        let drops = await band.drops
+        let status = try? await guarded(drops: drops, { try await self.call { _ in try await self.band.workoutStatus() } })
+        guard status == .notRunning else { return false }
+        try? await database.setSettings([Self.restartedAtKey: String(now.timeIntervalSince1970)])
+        try? await guarded(drops: drops, { try await self.call { _ in try await self.band.restart() } })
+        return true
+    }
 
     /// Runs `work`, and stops it when the Loop drops (its drop count changes, or it stays away longer than `awayGrace`) or
     /// a band call goes without an answer longer than its limit. A stopped call that never returns is left behind, cancelled,
@@ -318,11 +388,15 @@ public actor BandSync {
         let now = clock.now
         let zone = clock.timeZone
         let today = clock.today
+        step = "setTime"
         try await call { _ in try await band.setTime(now, zone: zone) }
+        try await switchOnWorkoutDetection()
 
         var updated = info
+        step = "battery"
         updated.batteryPercent = try await call { _ in try await band.battery() }
         updated.batteryAt = now
+        step = "diskSpace"
         let disk = try await call { _ in try await band.diskSpace() }
         updated.diskFreeBytes = disk.freeBytes
         updated.diskTotalBytes = disk.totalBytes
@@ -331,6 +405,7 @@ public actor BandSync {
 
         // Heart rate and beat-to-beat last: each downloads every 24/7 file on the band, however few days are asked for.
         var kinds: [FetchKind] = [.dailySummary, .activitySamples, .skinTemperature, .heartRate, .ppi]
+        step = "sleepRecordingStatus"
         let sleepStatus = try await call { _ in try await band.sleepRecordingStatus() }
         self.sleepStatus = sleepStatus
         if sleepStatus == .stopped {
@@ -342,12 +417,15 @@ public actor BandSync {
         var held: [BandPayload] = []
         for kind in kinds {
             try Task.checkCancellation()
+            // Workouts before the slow 24/7 downloads. They aren't a kind: never in the ledger, never cleared.
+            if kind == .heartRate { try await fetchWorkouts() }
             let ledger = try await database.ledger([kind])
             let afterLast = try await database.lastStoredDay(kind).map { $0.adding(days: -1) }
             let unsettled = ClearPlan.firstUnsettledDay(in: ledger, timeZone: zone)
             let start = [afterLast, unsettled].compactMap { $0 }.min() ?? firstDay
             // Heart rate and beat-to-beat are one SDK request that reads every 24/7 file: it may take longer without a word.
             let limit = kind == .heartRate || kind == .ppi ? limits.backlogCall : nil
+            step = kind.rawValue
             let payloads = try await call(limit: limit) { answered in
                 try await band.fetch(kind, from: min(start, today), through: today, answered: answered)
             }.sorted { $0.day < $1.day }
@@ -379,6 +457,7 @@ public actor BandSync {
             try Task.checkCancellation()
             let ledger = try await database.ledger(type.fetchKinds)
             guard let day = ClearPlan.lastSafeDay(for: type, ledger: ledger, today: today, timeZone: zone) else { continue }
+            step = "delete \(type.rawValue)"
             try await call { _ in try await band.deleteStored(type, until: day) }
             for kind in type.fetchKinds {
                 try await database.markDeletedFromBand(kind, through: day, at: clock.now)
@@ -386,12 +465,83 @@ public actor BandSync {
         }
     }
 
-    /// What went wrong, in words with no health values in them.
-    private static func describe(_ error: any Error) -> String {
+    /// Once per Loop: switches on its automatic training detection, keeping its own sensitivity and shortest workout. A
+    /// failure leaves it for the next read; this read carries on.
+    private func switchOnWorkoutDetection() async throws {
+        guard try await !database.isWorkoutDetectionSetUp() else { return }
+        do {
+            let current = try await call { _ in try await band.workoutDetection() }
+            var detection = current ?? .sdkFallback
+            detection.isOn = true
+            if detection != current {
+                let wanted = detection
+                try await call { _ in try await self.uncancellable { try await self.band.setWorkoutDetection(wanted) } }
+            }
+            try await database.storeWorkoutDetection(detection)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try Task.checkCancellation()
+        }
+    }
+
+    /// Reads every workout on the band that isn't stored, or whose files changed size, one at a time. The one still running
+    /// waits for its end. A workout that fails, or a list that doesn't come, is skipped and the read carries on; a workout whose
+    /// file didn't come off the band, or whose read was stopped, is tried again at most once an hour. Workouts stay on the band.
+    private func fetchWorkouts() async throws {
+        step = "workouts"
+        let now = clock.now
+        let status = try? await call { _ in try await band.workoutStatus() }
+        try Task.checkCancellation()
+        let references: [WorkoutReference]
+        do {
+            references = try await call(limit: limits.backlogCall) { _ in try await band.workoutReferences() }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            try Task.checkCancellation()
+            return
+        }
+        let stored = try await database.storedWorkouts()
+        for reference in references.sorted(by: { $0.date < $1.date }) {
+            try Task.checkCancellation()
+            guard stored[reference.session] != reference.fileSize else { continue }
+            switch status {
+            case .running(let since?) where reference.date >= since.addingTimeInterval(-60): continue
+            case .running(nil) where reference.date >= now.addingTimeInterval(-6 * 3600): continue
+            default: break
+            }
+            if let failedAt = workoutFailedAt[reference.session], now < failedAt.addingTimeInterval(3600) { continue }
+            // Marked before the call: one the watchdog stops (stuck, or the band went away) also waits an hour, so it
+            // can't stop every read before heart rate.
+            workoutFailedAt[reference.session] = now
+            do {
+                let workout = try await call { _ in try await band.workout(reference) }
+                try await database.save(workout, storedAt: now)
+                workoutFailedAt[reference.session] = nil
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch WorkoutReadError.unfinished {
+                workoutFailedAt[reference.session] = nil
+            } catch {
+                try Task.checkCancellation()
+            }
+        }
+    }
+
+    /// Polar's "system busy" (PS-FTP error 202), wrapped by the SDK in whichever error the call throws.
+    private static func isBusy(_ error: any Error) -> Bool {
+        let text = String(describing: error)
+        return text.contains("errorCode: 202") || text.contains("error 202")
+    }
+
+    /// What went wrong and at which band step, in words with no health values in them.
+    private static func describe(_ error: any Error, at step: String) -> String {
         switch error {
         case is CancellationError: SyncDetail.stoppedEarly
         case BandPayloadError.unreadable(let kind, let day): "Couldn't read \(kind.rawValue) for \(day)"
-        default: "Sync stopped: \(type(of: error))"
+        case _ where isBusy(error): "\(SyncDetail.loopBusy) at \(step.isEmpty ? "start" : step)"
+        default: "Sync stopped at \(step.isEmpty ? "start" : step): \(String(describing: error).prefix(200))"
         }
     }
 }
