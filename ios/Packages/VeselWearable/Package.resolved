@@ -1,5 +1,5 @@
 {
-  "originHash" : "2a914cb9a58f666c60c2fe6a5a032bbb48e714e4b397ea27bb744de64f97344d",
+  "originHash" : "0f1a92eb05046f2e1308e8234e9d1bb15ecdd6a1e2b2d1cd5fa227c208da6a26",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/polarofficial/polar-ble-sdk.git",
       "state" : {
-        "revision" : "a18720354a75dd5682e40351367976c6c9a96831",
-        "version" : "8.6.0"
+        "revision" : "715e4f7a62cc82d302a7a6f4261d5f0e67d89926",
+        "version" : "9.1.0"
       }
     },
     {
