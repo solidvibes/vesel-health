@@ -5,6 +5,8 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- "Back up now" no longer waits for a running sync, so it never gets stuck; pages now open with the native iOS slide animation everywhere.
+
 ## 0.1.0 — 2026-11-01
 
 - Pairing now says to sync Polar Flow once before the factory reset, because the reset erases anything your Loop hasn't sent yet.

@@ -108,9 +108,12 @@ actor SyncPipeline {
         return outcome
     }
 
-    /// "Back up now": once no sync is running, in its own background time. Nil when backup isn't set up.
+    /// "Back up now": in its own background time, without waiting for a running sync.
+    /// Joins a backup already running rather than starting a second one. Nil when backup isn't set up.
     func backUpNow() async -> BackupOutcome? {
-        await idle()
+        if let uploading {
+            return await uploading.value
+        }
         let time = await BackgroundTime.begin("Back up Vesel", database: database) { [self] in expire() }
         let outcome = await backUp()
         await time.end()
@@ -152,25 +155,17 @@ actor SyncPipeline {
     }
 
     /// Runs last: it never changes how the band sync went, and its outcome is kept apart from the sync runs.
+    /// Joins a backup already running rather than starting a second one.
     private func backUp() async -> BackupOutcome? {
+        if let uploading {
+            return await uploading.value
+        }
         let task = Task { [database, clock] in await Backup.run(database: database, clock: clock) }
         uploading = task
         let outcome = await task.value
         if uploading == task { uploading = nil }
         return outcome
     }
-
-    #if DEBUG
-    /// For the band data report: whether the live heart-rate stream runs.
-    var isStreaming: Bool {
-        get async { await bandSync.isStreaming }
-    }
-
-    /// For the band data report: how densely the band recorded, per hour, in the phone's time zone.
-    func bandDataReport(from first: DayKey, through last: DayKey) async throws -> [BandDataHour] {
-        try await database.bandDataReport(from: first, through: last, timeZone: clock.timeZone)
-    }
-    #endif
 
     /// The app went to the background: the database sleeps now, or when the running sync ends.
     @MainActor func suspendIfIdle() {
@@ -291,7 +286,6 @@ final class BackgroundTime {
         open += 1
         database.resume()
         time.id = UIApplication.shared.beginBackgroundTask(withName: name) {
-            // iOS calls the expiration handler on the main thread; the compiler can't see that.
             MainActor.assumeIsolated {
                 onExpiry()
                 time.end()
