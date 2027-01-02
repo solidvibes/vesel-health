@@ -5,6 +5,8 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- Stress now matches Garmin's bands: a typical day reads as calm, and only genuinely unusual readings count as high stress.
+- Today shows a "Yesterday" card each morning: whether yesterday was a calm or stressful day, and one thing to do next.
 - "Back up now" no longer waits for a running sync, so it never gets stuck; pages now open with the native iOS slide animation everywhere.
 - Large raw band files (over 4 MB) now back up too, each in its own upload, instead of waiting forever.
 - Buttons respond on their whole surface, not only on the text.

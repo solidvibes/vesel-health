@@ -3,7 +3,7 @@ import Foundation
 public enum StressLevel: String, Sendable, Equatable {
     case calm, moderate, high
 
-    /// Calm below 34, moderate 34–66, high 67 and up, on the level rounded as the screens show it.
+    /// Calm below 51, moderate 51–75, high 76 and up, on the level rounded as the screens show it.
     public init(level: Double) {
         let shown = level.rounded()
         if shown >= StressThresholds.highFrom {
@@ -68,11 +68,11 @@ public struct StressCounts: Sendable, Equatable {
     public init() {}
 }
 
-/// Daytime stress from the band's beat-to-beat (PPI) sessions (`stress`, version 4: 3-minute readings gathered across
-/// sessions, the hour's middle reading, and why an hour is empty). The rules are in `docs/how-it-works/stress.md`.
+/// Daytime stress from the band's beat-to-beat (PPI) sessions (`stress`, version 5: 3-minute readings gathered across
+/// sessions, the hour's middle reading, and why an hour is empty; thresholds calibrated to Garmin's bands). The rules are in `docs/how-it-works/stress.md`.
 public enum Stress {
     public static let method = "stress"
-    public static let version = 4
+    public static let version = 5
 
     /// The daytime readings of `sessions`, with the count of what was left out and why.
     /// `activityHeartRate` is resting + 40 % of the reserve; nil when either is unknown, and then only the band's own
@@ -223,7 +223,7 @@ public enum Stress {
                 .init(name: "floor", value: found.floor, unit: "ln RMSSD"),
             ]
             learning =
-                "Your calm baseline is the 80th percentile of \(found.windows) readings from \(found.days) days: an RMSSD of \(NumberText.decimal(exp(found.baseline), 0)) ms. Your floor is the 5th percentile: \(NumberText.decimal(exp(found.floor), 0)) ms."
+                "Your calm baseline is the median of \(found.windows) readings from \(found.days) days: an RMSSD of \(NumberText.decimal(exp(found.baseline), 0)) ms. Your floor is the 5th percentile: \(NumberText.decimal(exp(found.floor), 0)) ms."
         }
         let cleaning = counts.cleaning
         var result = [
