@@ -14,7 +14,7 @@ Backup and room for heavier analysis later, with no cloud in between (decisions 
 - Set up once: Pair phone in Vesel Backup (or the setup script on the Mac mini) shows a QR; scan it from Loop & settings. Both make the code with the same script and keep the backup in the same folder.
 - The connection is encrypted; the phone only talks to the Mac whose certificate it saw in the QR, and sends a secret token kept in the iPhone's Keychain.
 - The phone only takes a QR that names a home-network (`.local`) address, and never follows a redirect, so the token and the rows can't be sent anywhere else.
-- After each sync, rows not yet backed up are sent in batches. If the Mac doesn't answer within 5 seconds (away from home, Mac off), they wait for the next sync.
+- After each sync, rows not yet backed up are sent in batches. If the Mac doesn't answer within 5 seconds (away from home, Mac off), they wait for the next sync. A row too big for a shared batch (raw band files run to tens of MB) travels alone in its own batch, up to 60 MB; the Mac takes bodies up to 64 MB.
 - The phone never depends on the backup; everything on screen comes from the phone.
 - The backup is one SQLite file on the Mac, in `~/Library/Application Support/vesel-server/` (not in an iCloud-synced folder).
 - Remove backup deletes the token from the phone; the Mac's copy stays.

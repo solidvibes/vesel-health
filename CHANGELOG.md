@@ -6,6 +6,7 @@ One plain sentence per entry.
 ## Unreleased
 
 - "Back up now" no longer waits for a running sync, so it never gets stuck; pages now open with the native iOS slide animation everywhere.
+- Large raw band files (over 4 MB) now back up too, each in its own upload, instead of waiting forever.
 - Loop & settings can now copy your heart rate, resting heart rate, breathing rate, sleep stages and hourly steps into Apple Health, one way, so apps you allow there can read them.
 - Apple Health now also gets your nightly HRV (as SDNN), active and resting energy, and your workouts with their heart rate and route.
 - While Polar finishes your night, Today says so and shows until when Vesel checks, instead of loading without end.
