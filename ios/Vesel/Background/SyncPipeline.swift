@@ -117,9 +117,12 @@ actor SyncPipeline {
         return outcome
     }
 
-    /// "Back up now": once no sync is running, in its own background time. Nil when backup isn't set up.
+    /// "Back up now": in its own background time, without waiting for a running sync.
+    /// Joins a backup already running rather than starting a second one. Nil when backup isn't set up.
     func backUpNow() async -> BackupOutcome? {
-        await idle()
+        if let uploading {
+            return await uploading.value
+        }
         let time = await BackgroundTime.begin("Back up Vesel", database: database) { [self] in expire() }
         let outcome = await backUp()
         await time.end()
@@ -233,7 +236,11 @@ actor SyncPipeline {
     }
 
     /// Runs last: it never changes how the band sync went, and its outcome is kept apart from the sync runs.
+    /// Joins a backup already running rather than starting a second one.
     private func backUp() async -> BackupOutcome? {
+        if let uploading {
+            return await uploading.value
+        }
         let task = Task { [database, clock] in await Backup.run(database: database, clock: clock) }
         uploading = task
         let outcome = await task.value

@@ -2,33 +2,37 @@ import SwiftUI
 
 /// One faint wash of the data colours at the top right behind the glass: mostly sleep blue, a fainter touch of recovery green over it.
 /// `warm` adds a quiet stress-coloured glow at the top for Today's "something's off".
+///
+/// Uses radial gradients rather than blurred circles: a large `.blur(radius:)` forces an offscreen
+/// render pass that breaks the native NavigationStack push/pop transition. Gradients give the same
+/// soft wash with no offscreen rendering, so pages animate like a native app.
 struct BlobBackground: View {
     var warm = false
 
     var body: some View {
-        GeometryReader { proxy in
-            let size = proxy.size
-            ZStack {
-                Theme.Palette.background
-                blob(Theme.Palette.sleep, diameter: size.width * 1.0, opacity: 0.10)
-                    .offset(x: size.width * 0.25, y: -size.height * 0.45)
-                blob(Theme.Palette.recovery, diameter: size.width * 0.7, opacity: 0.07)
-                    .offset(x: size.width * 0.05, y: -size.height * 0.4)
-                if warm {
-                    blob(Theme.Palette.stress, diameter: size.width * 1.1, opacity: 0.18)
-                        .offset(x: size.width * 0.25, y: -size.height * 0.32)
-                }
+        ZStack {
+            Theme.Palette.background
+            radial(Theme.Palette.sleep, opacity: 0.10, radius: 400)
+                .offset(x: 80, y: -300)
+            radial(Theme.Palette.recovery, opacity: 0.07, radius: 280)
+                .offset(x: -100, y: -250)
+            if warm {
+                radial(Theme.Palette.stress, opacity: 0.18, radius: 440)
+                    .offset(x: 80, y: -220)
             }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
 
-    private func blob(_ color: Color, diameter: CGFloat, opacity: Double) -> some View {
-        Circle()
-            .fill(color.opacity(opacity))
-            .frame(width: diameter, height: diameter)
-            .blur(radius: diameter / 3)
+    private func radial(_ color: Color, opacity: Double, radius: CGFloat) -> some View {
+        RadialGradient(
+            colors: [color.opacity(opacity), color.opacity(opacity * 0.4), .clear],
+            center: .center,
+            startRadius: 0,
+            endRadius: radius
+        )
+        .frame(width: radius * 2, height: radius * 2)
     }
 }
 
