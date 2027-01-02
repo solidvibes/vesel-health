@@ -92,6 +92,7 @@ struct WorkoutPage: View {
                     .padding(.horizontal, Theme.Spacing.s12)
                     .frame(minHeight: Theme.Size.tapTarget)
                     .glassEffect(.regular.interactive(), in: .capsule)
+                    .contentShape(.capsule)
                     .accessibilityLabel(chip.replacingOccurrences(of: " · change", with: ""))
                     .accessibilityHint("Changes the sport")
             }

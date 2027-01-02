@@ -11,6 +11,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
             .padding(.horizontal, Theme.Spacing.s24)
             .background(Theme.Palette.primary, in: .capsule)
+            .contentShape(.capsule)
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
     }
 }
@@ -26,6 +27,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
             .padding(.horizontal, Theme.Spacing.s24)
             .glassEffect(.regular.interactive(), in: .capsule)
+            .contentShape(.capsule)
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
     }
 }
@@ -41,6 +43,7 @@ struct DestructiveButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: Theme.Size.tapTarget)
             .padding(.horizontal, Theme.Spacing.s24)
             .background(Theme.Palette.error, in: .capsule)
+            .contentShape(.capsule)
             .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
     }
 }
