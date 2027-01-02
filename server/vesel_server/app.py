@@ -78,7 +78,7 @@ def build_app(home: Path, clock: Clock) -> FastAPI:
     async def batches(request: Request) -> JSONResponse:
         raw = await _read_limited(request)
         if raw is None:
-            return _error(413, "body over 5 MB")
+            return _error(413, f"body over {MAX_BODY_BYTES // (1024 * 1024)} MB")
         try:
             payload = json.loads(raw, parse_constant=_reject_constant)
         except (ValueError, RecursionError):

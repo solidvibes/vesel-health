@@ -158,6 +158,20 @@ struct UploaderTests {
         #expect(macMini.batches.map(\.keys.count) == [2, 2, 2])
     }
 
+    @Test func aRowTooBigForASharedBatchGoesAlone() async throws {
+        let big = String(repeating: "x", count: 5 * 1024 * 1024)
+        try await database.save(
+            SleepNight(
+                night: DayKey(year: 2026, month: 10, day: 20), start: at("2026-10-20T22:00:00Z"), end: at("2026-10-20T23:00:00Z"),
+                goalMinutes: nil, phases: []), rawJSON: big)
+        let macMini = FakeMacMini()
+
+        await uploader(macMini).run()
+
+        #expect(macMini.batches.map(\.keys.count) == [1])
+        #expect(try await database.pendingUploadCount(now: clock.now) == 0)
+    }
+
     @Test func aMacMiniOnAnotherFormatIsLeftAlone() async throws {
         try await storeABandSync()
         let macMini = FakeMacMini { $0.path == "/v1/status" ? 409 : 200 }

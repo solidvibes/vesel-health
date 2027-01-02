@@ -66,17 +66,20 @@ struct TabScreen<Accessory: View, Content: View>: View {
 }
 
 /// The page colour fading out under the clock, so scrolled content doesn't run into it. Never takes a tap.
+/// A fixed height rather than `GeometryReader`: a greedy `GeometryReader` at the top level of a
+/// navigation destination interferes with the native push/pop transition.
 struct TopFade: View {
     var body: some View {
-        GeometryReader { proxy in
+        VStack(spacing: 0) {
             LinearGradient(
                 colors: [Theme.Palette.background, Theme.Palette.background.opacity(0)],
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .frame(height: proxy.safeAreaInsets.top + Theme.Spacing.s24)
-            .ignoresSafeArea(edges: .top)
+            .frame(height: 120)
+            Spacer()
         }
+        .ignoresSafeArea(edges: .top)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }

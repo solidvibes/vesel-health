@@ -5,6 +5,22 @@ One plain sentence per entry.
 
 ## Unreleased
 
+- "Back up now" no longer waits for a running sync, so it never gets stuck; pages now open with the native iOS slide animation everywhere.
+- Large raw band files (over 4 MB) now back up too, each in its own upload, instead of waiting forever.
+- Buttons respond on their whole surface, not only on the text.
+- Loop & settings can now copy your heart rate, resting heart rate, breathing rate, sleep stages and hourly steps into Apple Health, one way, so apps you allow there can read them.
+- Apple Health now also gets your nightly HRV (as SDNN), active and resting energy, and your workouts with their heart rate and route.
+- While Polar finishes your night, Today says so and shows until when Vesel checks, instead of loading without end.
+- Changing a Loop setting can no longer be cut off halfway and leave the Loop stuck; if the Loop is ever stuck saying it's busy for two hours, Today says so and shows how to restart it.
+- When the Loop stays stuck saying it is busy for an hour (and no workout is running), Vesel now restarts it itself, at most once every six hours; its data and pairing stay.
+- Recovery now leads with a short verdict and shows each thing that went into it with a mark against your normal, and tapping one opens its page.
+- HRV, resting heart rate, lowest heart rate, breathing and skin temperature now open with a picture of last night against your normal, and nights outside it are coloured on their chart.
+- Sleep now shows Bedtime · wake, In bed and Efficiency first, then your normal, then the night's chart, each opening its own page, and shows your normal for time asleep as a picture.
+- Sleep over weeks now shows stacked deep, light and REM bars for each night, with averages of In bed and Efficiency and your middle bedtime and wake time.
+- Vesel now shows the workouts your Loop notices, with route, heart rate and cardio load.
+- Loop & settings now lets you say which wrist you wear the Loop on, and sends it to the Loop.
+- The Stress page now shows every 3-minute stress reading through the day, more of the time you wear your Loop gets a reading, and a gap says why.
+
 ## 0.1.0 — 2026-11-01
 
 - Pairing now says to sync Polar Flow once before the factory reset, because the reset erases anything your Loop hasn't sent yet.

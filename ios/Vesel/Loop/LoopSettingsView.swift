@@ -2,14 +2,17 @@ import SwiftUI
 import VeselCore
 import VeselSync
 
-/// Band status, live heart rate, sync, band storage, alerts, help, Mac backup, Forget this Loop.
+/// Band status, live heart rate, sync, band storage, workouts, Apple Health, alerts, help, Mac backup, Forget this Loop.
 struct LoopSettingsView: View {
     @State private var model: LoopSettingsModel
+    @State private var healthAttempt = 0
+    @Environment(\.scenePhase) private var scenePhase
     private let environment: AppEnvironment
 
     init(environment: AppEnvironment) {
         self.environment = environment
         let continuedRead = environment.continuedRead
+        let health = environment.health
         _model = State(
             initialValue: LoopSettingsModel(
                 database: environment.database,
@@ -19,7 +22,8 @@ struct LoopSettingsView: View {
                 forget: environment.launch.forgetSheet,
                 backupSetUpError: environment.launchBackupError,
                 runSync: { await continuedRead.sync(.manual) },
-                didForget: environment.didForget
+                didForget: environment.didForget,
+                askHealth: health.map { health in { try? await health.requestAuthorization() } }
             ))
     }
 
@@ -35,6 +39,7 @@ struct LoopSettingsView: View {
                         Divider()
                         ListRow(label: "Heart rate now", value: liveHeartRateText)
                     }
+                    wristSection
                     section("Sync") {
                         NavigationLink(value: TodayRoute.syncing) {
                             HStack(spacing: Theme.Spacing.s8) {
@@ -58,8 +63,30 @@ struct LoopSettingsView: View {
                         ErrorCard(
                             title: "Band storage is filling up",
                             message:
-                                "Vesel clears what it has stored, up to the day before yesterday. Training sessions, sleep scores and skin-contact files aren't read by Vesel yet, so they stay on the band."
+                                "Vesel clears what it has stored, up to the day before yesterday. Vesel keeps your workouts on the Loop and doesn't read sleep scores and skin-contact files yet, so they stay on the band."
                         )
+                    }
+                    section("Workouts") {
+                        NavigationLink(value: TodayRoute.workoutSettings) {
+                            HStack(spacing: Theme.Spacing.s8) {
+                                ListRow(label: "Workouts", value: workoutsText)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Theme.Palette.mutedText)
+                                    .accessibilityHidden(true)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if model.showsHealth {
+                        if model.healthReadProblem {
+                            ReadProblemCard { healthAttempt += 1 }
+                        } else {
+                            HealthSection(
+                                isOn: model.health?.isOn ?? false, lines: model.healthLines,
+                                setOn: { on in Task { await model.setHealthWrite(on) } })
+                        }
                     }
                     section("Alerts") {
                         ForEach(Array(AlertKind.allCases.enumerated()), id: \.element) { index, kind in
@@ -134,6 +161,10 @@ struct LoopSettingsView: View {
         .navigationTitle("Loop & settings")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
+        .task(id: ObserveKey(value: scenePhase, active: scenePhase == .active, attempt: healthAttempt)) {
+            guard scenePhase == .active, model.showsHealth else { return }
+            await model.observeHealth()
+        }
         .sheet(isPresented: Binding(get: { model.scanningBackupQR }, set: { model.scanningBackupQR = $0 })) {
             BackupScannerView { qr in Task { await model.setUpBackup(qr) } }
         }
@@ -141,6 +172,36 @@ struct LoopSettingsView: View {
             if let step = model.forget {
                 ForgetLoopSheet(model: model, step: step)
             }
+        }
+    }
+
+    private var wristSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s8) {
+            if model.wristNotSaved {
+                ErrorCard(
+                    title: "Not saved",
+                    message: "Your Loop didn't take the change, so nothing changed on your phone either. Keep the Loop close and try again."
+                )
+            }
+            section("Worn on") {
+                Picker(
+                    "Worn on",
+                    selection: Binding(
+                        get: { model.wrist },
+                        set: { side in Task { await model.chooseWrist(side) } }
+                    )
+                ) {
+                    Text("Left").tag(WristSide.left)
+                    Text("Right").tag(WristSide.right)
+                }
+                .pickerStyle(.segmented)
+                .disabled(model.savingWrist)
+                .padding(.vertical, Theme.Spacing.s8)
+            }
+            Text("Polar's sleep and activity maths are tuned to the wrist you wear it on.")
+                .font(Theme.Typography.small)
+                .foregroundStyle(Theme.Palette.mutedText)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -159,6 +220,11 @@ struct LoopSettingsView: View {
 
     private var lastReadText: String {
         model.lastRead.map { "Last read \(Formatters.ago($0, now: environment.clock.now))" } ?? "Not read yet"
+    }
+
+    private var workoutsText: String {
+        guard let detection = model.workoutDetection else { return "Not set up" }
+        return detection.isOn ? "On" : "Off"
     }
 
     private var backupText: String {
