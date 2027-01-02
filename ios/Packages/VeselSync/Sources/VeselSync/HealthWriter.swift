@@ -63,7 +63,7 @@ public struct HealthWriter: Sendable {
                 } catch HealthStoreError.notAllowed {
                     // Turned off in Health since the run began: it waits, shown as not allowed.
                     notAllowed.insert(unit.kind)
-                } catch where !Self.endsTheRun(error) {
+                } catch  where !Self.endsTheRun(error) {
                     // Stays pending for the next run; older units go on, so one that keeps failing doesn't hold them back.
                     failed.append(unit)
                 }

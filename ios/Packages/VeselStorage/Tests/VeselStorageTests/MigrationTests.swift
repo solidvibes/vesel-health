@@ -13,7 +13,8 @@ struct MigrationTests {
         }
         #expect(
             tables == [
-                "activity_day", "alert_event", "band", "band_ledger", "band_link", "computed_metric", "health_write", "hr_sample", "nightly_recharge", "ppi_sample",
+                "activity_day", "alert_event", "band", "band_ledger", "band_link", "computed_metric", "health_write", "hr_sample", "nightly_recharge",
+                "ppi_sample",
                 "ppi_session", "profile", "raw_export", "setting", "skin_temp_sample", "sleep_night", "sync_run", "workout", "workout_choice",
                 "workout_file", "workout_route",
             ])

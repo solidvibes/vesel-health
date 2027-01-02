@@ -72,7 +72,9 @@ struct SDNNUpdaterTests {
         try await pass("2026-10-26T10:00:00Z")
         #expect(try await sdnn("2026-10-20") != nil)
 
-        try await database.writer.write { try $0.execute(sql: "DELETE FROM ppi_session WHERE start_ts = ?", arguments: [at("2026-10-20T03:00:00Z").unixSeconds]) }
+        try await database.writer.write {
+            try $0.execute(sql: "DELETE FROM ppi_session WHERE start_ts = ?", arguments: [at("2026-10-20T03:00:00Z").unixSeconds])
+        }
         try await ledger("2026-10-21", .sleep, storedAt: "2026-10-26T11:00:00Z")
         try await pass("2026-10-26T12:00:00Z")
         #expect(try await sdnn("2026-10-20") == nil)

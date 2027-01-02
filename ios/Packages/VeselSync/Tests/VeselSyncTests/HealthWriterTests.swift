@@ -89,7 +89,8 @@ struct HealthWriterTests {
         let phases = states.enumerated().map { #"{"secondsFromSleepStart":\#($0 * 3600),"state":"\#($1)"}"# }.joined(separator: ",")
         let payload = BandPayload(
             day: night, kind: .sleep,
-            json: #"{"sleepResultDate":"2026-10-27","sleepStartTime":"2026-10-26T23:00:00+01:00","sleepEndTime":"2026-10-27T07:00:00+01:00","sleepGoalMinutes":480,"sleepWakePhases":[\#(phases)]}"#,
+            json:
+                #"{"sleepResultDate":"2026-10-27","sleepStartTime":"2026-10-26T23:00:00+01:00","sleepEndTime":"2026-10-27T07:00:00+01:00","sleepGoalMinutes":480,"sleepWakePhases":[\#(phases)]}"#,
             utcOffsetSeconds: 3600, sampleCount: states.count)
         try await database.save([payload], fetchedAt: at(readAt))
     }
@@ -115,7 +116,9 @@ struct HealthWriterTests {
         #expect(await health.ids(.heartRate).count == 4)
         #expect(await health.ids(.sleep) == ["vesel.sleep.2026-10-27.1793052000", "vesel.sleep.2026-10-27.1793055600", "vesel.sleep.2026-10-27.inBed"])
         #expect(await health.objects.values.allSatisfy { $0.version == 1_793_091_600_000 })
-        #expect(try await database.healthStatus().lastRun == HealthRun(at: at("2026-10-27T09:00:00Z"), outcome: .written, daysToGo: 0, notAllowed: [], wroteAny: true))
+        #expect(
+            try await database.healthStatus().lastRun
+                == HealthRun(at: at("2026-10-27T09:00:00Z"), outcome: .written, daysToGo: 0, notAllowed: [], wroteAny: true))
 
         #expect(await run(health, at: "2026-10-27T10:00:00Z") == .upToDate)
         #expect(await health.calls.count == 6)
@@ -324,5 +327,9 @@ struct HealthWriterTests {
 
 final class Counter: Sendable {
     private let count = Mutex(0)
-    func next() -> Int { count.withLock { $0 += 1; return $0 } }
+    func next() -> Int {
+        count.withLock {
+            $0 += 1; return $0
+        }
+    }
 }

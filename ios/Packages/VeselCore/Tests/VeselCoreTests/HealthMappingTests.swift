@@ -7,7 +7,11 @@ struct HealthMappingTests {
     @Test func sleepIsInBedThenEachStageAsAPiece() {
         let items = HealthMapping.sleep(sampleNight())
 
-        #expect(items.first == HealthItem(type: .sleep, start: at("2026-10-25T21:30:00Z"), end: at("2026-10-26T05:30:00Z"), value: .sleep(.inBed), syncId: "vesel.sleep.2026-10-26.inBed"))
+        #expect(
+            items.first
+                == HealthItem(
+                    type: .sleep, start: at("2026-10-25T21:30:00Z"), end: at("2026-10-26T05:30:00Z"), value: .sleep(.inBed),
+                    syncId: "vesel.sleep.2026-10-26.inBed"))
         let pieces = items.dropFirst().map { "\($0.start.formatted(.iso8601))–\($0.end.formatted(.iso8601)) \($0.value)" }
         #expect(
             pieces == [
@@ -81,8 +85,14 @@ struct HealthMappingTests {
         let resting = HealthMapping.restingHeartRate(night: night.night, bpm: 52.5, sleep: night, utcOffsetSeconds: 3600)
         let breathing = HealthMapping.respiratoryRate(night: night.night, breathsPerMinute: 14.2, sleep: night, utcOffsetSeconds: 3600)
 
-        #expect(resting == HealthItem(type: .restingHeartRate, start: night.start, end: night.end, value: .quantity(52.5, .bpm), syncId: "vesel.restingHR.2026-10-26"))
-        #expect(breathing == HealthItem(type: .respiratoryRate, start: night.start, end: night.end, value: .quantity(14.2, .breathsPerMinute), syncId: "vesel.breathing.2026-10-26"))
+        #expect(
+            resting
+                == HealthItem(type: .restingHeartRate, start: night.start, end: night.end, value: .quantity(52.5, .bpm), syncId: "vesel.restingHR.2026-10-26"))
+        #expect(
+            breathing
+                == HealthItem(
+                    type: .respiratoryRate, start: night.start, end: night.end, value: .quantity(14.2, .breathsPerMinute), syncId: "vesel.breathing.2026-10-26")
+        )
     }
 
     /// No sleep row: the night's day, midnight to midnight in the Nightly Recharge's offset (UTC+1).
@@ -96,7 +106,12 @@ struct HealthMappingTests {
     @Test func eachReadingIsAHeartRateSampleAtItsTime() {
         let items = HealthMapping.heartRate([HeartRateSample(time: at("2026-10-26T09:00:00Z"), bpm: 61, trigger: .timed)])
 
-        #expect(items == [HealthItem(type: .heartRate, start: at("2026-10-26T09:00:00Z"), end: at("2026-10-26T09:00:00Z"), value: .quantity(61, .bpm), syncId: "vesel.hr.1793005200")])
+        #expect(
+            items == [
+                HealthItem(
+                    type: .heartRate, start: at("2026-10-26T09:00:00Z"), end: at("2026-10-26T09:00:00Z"), value: .quantity(61, .bpm),
+                    syncId: "vesel.hr.1793005200")
+            ])
     }
 
     /// The same items give the same fingerprint; a changed value or another set of allowed kinds don't.
@@ -167,7 +182,8 @@ struct HealthMappingTests {
         let route = [RoutePoint(time: at("2026-11-03T06:20:00Z"), latitude: 52.5, longitude: 13.4, accuracy: 5)]
         let item = try #require(
             HealthMapping.workout(
-                workout(heartRates: WorkoutHeartRates(intervalMs: 60_000, bpm: [120, 0, 130])), label: WorkoutLabel(sport: .running, source: .band, hidden: false),
+                workout(heartRates: WorkoutHeartRates(intervalMs: 60_000, bpm: [120, 0, 130])),
+                label: WorkoutLabel(sport: .running, source: .band, hidden: false),
                 route: route, bmr: 1728,
                 dayHeartRates: [HeartRateSample(time: at("2026-11-03T06:30:00Z"), bpm: 99, trigger: .timed)]))
 
@@ -208,7 +224,8 @@ struct HealthMappingTests {
         #expect(saved.activity == .other)
         #expect(saved.route.isEmpty)
         #expect(saved.samples.filter { $0.type == .heartRate }.map(\.value) == [.quantity(140, .bpm)])
-        #expect(HealthMapping.workout(workout(), label: WorkoutLabel(sport: .running, source: .owner, hidden: true), route: [], bmr: 0, dayHeartRates: day) == nil)
+        #expect(
+            HealthMapping.workout(workout(), label: WorkoutLabel(sport: .running, source: .owner, hidden: true), route: [], bmr: 0, dayHeartRates: day) == nil)
     }
 
     @Test func theDaysReadingsInsideAWorkoutAreLeftOut() {

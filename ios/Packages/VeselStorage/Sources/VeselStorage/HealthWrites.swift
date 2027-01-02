@@ -258,7 +258,8 @@ extension AppDatabase {
             let offset =
                 try Int.fetchOne(
                     db, sql: "SELECT utc_offset_seconds FROM raw_export WHERE kind = ? AND day IN (?, ?) ORDER BY day LIMIT 1",
-                    arguments: [FetchKind.nightlyRecharge.rawValue, day.description, day.adding(days: 1).description]) ?? zone.secondsFromGMT(for: day.start(in: zone))
+                    arguments: [FetchKind.nightlyRecharge.rawValue, day.description, day.adding(days: 1).description])
+                ?? zone.secondsFromGMT(for: day.start(in: zone))
             switch kind {
             case .restingHeartRate: return [HealthMapping.restingHeartRate(night: day, bpm: value, sleep: sleep, utcOffsetSeconds: offset)]
             case .hrv: return [HealthMapping.hrv(night: day, ms: value, sleep: sleep, utcOffsetSeconds: offset)]
@@ -276,7 +277,8 @@ extension AppDatabase {
         let bmr =
             try String.fetchOne(db, sql: "SELECT calories_json FROM activity_day WHERE day = ?", arguments: [workout.day.description])
             .map { try StoredJSON.decode(ActivityDay.Calories.self, from: $0).bmr } ?? 0
-        let readings = try HeartRateSampleRecord
+        let readings =
+            try HeartRateSampleRecord
             .filter(sql: "ts >= ? AND ts <= ?", arguments: [workout.start.unixSeconds, workout.interval.end.unixSeconds])
             .order(sql: "ts")
             .fetchAll(db)

@@ -68,7 +68,8 @@ struct HealthWritesTests {
         try await steps(readAt: "2026-10-27T10:00:00Z")
         try await sleep()
         try await restingHeartRate(52, computedAt: "2026-10-27T10:00:00Z")
-        try await database.save([BandPayload.empty(day: DayKey("2026-10-26")!, kind: .heartRate, utcOffsetSeconds: 3600)], fetchedAt: at("2026-10-27T10:00:00Z"))
+        try await database.save(
+            [BandPayload.empty(day: DayKey("2026-10-26")!, kind: .heartRate, utcOffsetSeconds: 3600)], fetchedAt: at("2026-10-27T10:00:00Z"))
         try await heartRatesOn("2026-10-20", readAt: "2026-10-21T10:00:00Z")
 
         let pending = try await database.pendingHealthUnits(kinds: all, zone: berlin)
@@ -103,7 +104,8 @@ struct HealthWritesTests {
         #expect(heart.batch.items.first?.start == at("2026-10-27T08:00:00Z"))
         #expect(heart.snapshot == at("2026-10-27T11:00:00Z"))
         #expect(heart.last == nil)
-        #expect(resting.batch.items == [HealthMapping.restingHeartRate(night: night, bpm: 52, sleep: try await database.sleepNight(night), utcOffsetSeconds: 3600)])
+        #expect(
+            resting.batch.items == [HealthMapping.restingHeartRate(night: night, bpm: 52, sleep: try await database.sleepNight(night), utcOffsetSeconds: 3600)])
     }
 
     /// A read stores its rows with the time it started. One that started before the write's read is seen; one after makes the day pending.

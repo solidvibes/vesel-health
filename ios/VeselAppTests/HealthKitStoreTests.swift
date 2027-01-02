@@ -99,7 +99,10 @@ struct HealthKitStoreTests {
 
     /// A workout kind takes the workout, heart rate, active energy and route types; energy takes active and resting.
     @Test func eachKindNamesItsTypes() {
-        #expect(HealthKitStore.types(.workout) == [HKWorkoutType.workoutType(), HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned), HKSeriesType.workoutRoute()])
+        #expect(
+            HealthKitStore.types(.workout) == [
+                HKWorkoutType.workoutType(), HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned), HKSeriesType.workoutRoute(),
+            ])
         #expect(HealthKitStore.types(.energy) == [HKQuantityType(.activeEnergyBurned), HKQuantityType(.basalEnergyBurned)])
         #expect(HealthKitStore.types(.hrv) == [HKQuantityType(.heartRateVariabilitySDNN)])
     }
