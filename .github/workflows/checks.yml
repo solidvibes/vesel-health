@@ -1,13 +1,16 @@
 # The checks every pull request must pass. A job runs only when its own files change (the
 # `changes` job decides); a skipped job counts as passed for the required checks. Draft pull
 # requests run only the lint; everything runs once the pull request is marked ready.
+# The slow iOS simulator suite is label-gated (ci:label-gated-builds): it runs only when the
+# pull request also carries the `ci-ios` label, so ordinary pull requests finish in minutes.
+# Adding the label re-triggers the workflow (`labeled`), and it always runs before a release.
 # Close to, not the same as, the contract's full checks in AGENTS.md: CI runs the app's
 # tests on an iOS 27 Simulator, while the local checks use iOS 26.5.
 name: Checks
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -88,7 +91,8 @@ jobs:
 
   ios:
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    # Label-gated slow job: runs only when ios/ changes AND the pull request carries `ci-ios`.
+    if: needs.changes.outputs.ios == 'true' && contains(github.event.pull_request.labels.*.name, 'ci-ios')
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
