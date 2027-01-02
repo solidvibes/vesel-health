@@ -12,9 +12,9 @@ struct StressUpdaterTests {
 
     /// Ten readings a day, each 31 beats (30 pairs) alternating 1000 ms and 1000 + d ms: every difference is d, so RMSSD = d.
     static let spreads = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
-    /// 70 values (each of the ten seven times). Sorted index 55 is 80 and 56 is 90, so the 80th percentile is
-    /// ln 80 + 0.2 × (ln 90 − ln 80) = 4.4056; the 5th percentile is ln 10 = 2.3026.
-    static let baseline = log(80.0) + 0.2 * (log(90.0) - log(80.0))
+    /// 70 values (each of the ten seven times). Sorted index 34 is 50 and 35 is 60, so the median is
+    /// ln 50 + 0.5 × (ln 60 − ln 50) = 4.0032; the 5th percentile is ln 10 = 2.3026.
+    static let baseline = log(50.0) + 0.5 * (log(60.0) - log(50.0))
     static let floor = log(10.0)
 
     init() async throws {
@@ -43,7 +43,7 @@ struct StressUpdaterTests {
         }
     }
 
-    /// 2026-10-08: level 67.0 (high) at 10:00, 14.8 (calm) at 11:00, 40.4 (moderate) at 12:00.
+    /// 2026-10-08: level 59.2 (moderate) at 10:00, 0 (calm) at 11:00, 26.3 (calm) at 12:00.
     func storeToday() async throws {
         let today = day("2026-10-08")
         try await database.save(session(today, hour: 10, spread: 20))
@@ -77,19 +77,19 @@ struct StressUpdaterTests {
         #expect(input(readings, "beats") == 93)
         #expect(input(readings, "flagged") == 0)
 
-        // level = (4.4056 − ln d) ÷ (4.4056 − 2.3026) × 100
+        // level = (4.0032 − ln d) ÷ (4.0032 − 2.3026) × 100
         let ten = try #require(try await hourly("2026-10-08", 10))
-        #expect(abs(ten.value - 67.04) < 0.01)
-        #expect(StressLevel(level: ten.value) == .high)
+        #expect(abs(ten.value - 59.24) < 0.01)
+        #expect(StressLevel(level: ten.value) == .moderate)
         let eleven = try #require(try await hourly("2026-10-08", 11))
         let twelve = try #require(try await hourly("2026-10-08", 12))
-        #expect(abs(eleven.value - 14.80) < 0.01)
-        #expect(abs(twelve.value - 40.43) < 0.01)
+        #expect(abs(eleven.value - 0) < 0.01)
+        #expect(abs(twelve.value - 26.33) < 0.01)
 
-        // One high reading at 10:00; the next reading is an hour later, so it counts for the 15-minute cap.
-        #expect(try await database.computedMetric(MetricKind.stressHighMinutes, day: day("2026-10-08"))?.value == 15)
+        // No reading reaches the high threshold (76), so no high-stress minutes.
+        #expect(try await database.computedMetric(MetricKind.stressHighMinutes, day: day("2026-10-08"))?.value == 0)
         let now = try #require(try await database.computedMetric(MetricKind.stressNow, day: day("2026-10-08")))
-        #expect(abs(now.value - 40.43) < 0.01)
+        #expect(abs(now.value - 26.33) < 0.01)
     }
 
     @Test func sixEarlierDaysAreStillLearningAndStoreOnlyTheReadings() async throws {
@@ -355,7 +355,7 @@ struct StressUpdaterTests {
         try await updater.updateAfterSync()
         let snapshot = try await database.writer.read { try AppDatabase.todaySnapshot($0, day: day("2026-10-08"), today: day("2026-10-08")) }
         #expect(snapshot.stressDays == 7)
-        #expect(snapshot.stressNow?.band == .moderate)
+        #expect(snapshot.stressNow?.band == .calm)
         #expect(snapshot.stressNow?.windowStart == at("2026-10-08T10:00:00Z"))
 
         let report = try await database.writer.read { try AppDatabase.stressReport($0, day: day("2026-10-08")) }

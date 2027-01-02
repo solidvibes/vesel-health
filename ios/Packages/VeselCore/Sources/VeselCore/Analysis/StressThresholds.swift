@@ -1,7 +1,8 @@
 import Foundation
 
 /// Every number that decides what counts as stress, in one place.
-/// These are the plan's starting values, to be revisited once the owner's week of band data report counts is in.
+/// Calibrated against Garmin's bands (0–25 resting, 26–50 low, 51–75 medium, 76–100 high) and the owner's
+/// feedback that the previous thresholds flagged normal days as high stress too often.
 public enum StressThresholds {
     // Cleaning
     public static let minimumIntervalMs = 300
@@ -23,14 +24,15 @@ public enum StressThresholds {
 
     // Baseline
     public static let baselineDays = 14
-    public static let baselinePercentile = 0.8
+    /// The median of the previous 14 days' readings: a typical day reads as calm, not as stressed.
+    public static let baselinePercentile = 0.5
     public static let floorPercentile = 0.05
     public static let minimumDays = 7
     public static let minimumWindowsPerDay = 10
 
-    // Levels, 0 to 100
-    public static let moderateFrom = 34.0
-    public static let highFrom = 67.0
+    // Levels, 0 to 100 — matched to Garmin's bands
+    public static let moderateFrom = 51.0
+    public static let highFrom = 76.0
 
     // Minutes and "now"
     public static let longestCountedGap: TimeInterval = 15 * 60
@@ -38,5 +40,5 @@ public enum StressThresholds {
     /// The span the long-high-stress alert looks at.
     public static let busiestSpan: TimeInterval = 2 * 3600
     /// The calm line stays inside up to at least this many high-stress minutes, however calm your usual days are.
-    public static let calmAllowanceMinutes = 15.0
+    public static let calmAllowanceMinutes = 30.0
 }

@@ -45,6 +45,8 @@ public struct TodaySnapshot: Sendable, Equatable {
     public var morningReportOn: Bool
     /// Today only: the noun of yesterday's workout low recovery names (`Headline.namedWorkout`); nil with none.
     public var yesterdayWorkout: String?
+    /// Yesterday's verdict and recommendation, shown on Today in the morning; nil while yesterday's lines are learning.
+    public var yesterdaySummary: DaySummary?
 }
 
 /// Everything the Calm page shows about one day.
@@ -369,13 +371,24 @@ extension AppDatabase {
             indicator: night.indicator, asleepMinutes: night.asleepMinutes, highMinutes: calm.highMinutes
         )
         let young = isToday && [lines.recovery, lines.sleep, lines.calm].contains { $0.state == .none || $0.state.isLearning }
+
+        // Yesterday's summary, shown on Today in the morning. Only for the live Today (day == today).
+        var yesterdaySummary: DaySummary?
+        if isToday {
+            let yesterday = today.adding(days: -1)
+            let yLines = try dayLines(db, from: yesterday, through: yesterday)[yesterday] ?? .empty
+            let ySteps = try Int.fetchOne(db, sql: "SELECT steps FROM activity_day WHERE day = ? AND steps > 0", arguments: [yesterday.description])
+            yesterdaySummary = DaySummary.make(lines: yLines, steps: ySteps, dayWord: "Yesterday")
+        }
+
         return TodaySnapshot(
             latest: latest, lines: lines, earlierNights: earlier, steps: steps, stepsReadAt: stepsReadAt, latestHeartRate: heartRate,
             stressNow: stressNow, stressDays: try stressBaselineDays(db, before: calmDay),
             alerts: try alertEvents(db, day: calmDay).filter(\.kind.isWarning),
             firstWeek: young ? try firstWeek(db, shownNight: latestKey, today: today, lines: lines) : nil,
             morningReportOn: try alertSettings(db).isOn(.morningReport),
-            yesterdayWorkout: isToday ? try yesterdayWorkout(db, today: today) : nil
+            yesterdayWorkout: isToday ? try yesterdayWorkout(db, today: today) : nil,
+            yesterdaySummary: yesterdaySummary
         )
     }
 

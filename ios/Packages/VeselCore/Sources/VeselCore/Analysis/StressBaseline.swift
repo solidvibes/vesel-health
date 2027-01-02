@@ -1,7 +1,7 @@
 import Foundation
 
-/// How calm you usually are: the 80th percentile of the last 14 days' daytime readings (ln RMSSD), and the
-/// 5th percentile as the floor. Needs 7 days with at least 10 readings each (`stress`, version 2).
+/// How calm you usually are: the median of the last 14 days' daytime readings (ln RMSSD), and the
+/// 5th percentile as the floor. Needs 7 days with at least 10 readings each (`stress`, version 5).
 public struct StressBaseline: Sendable, Equatable {
     public var baseline: Double
     public var floor: Double

@@ -122,6 +122,9 @@ final class TodayModel {
         )
     }
 
+    /// Yesterday's verdict and recommendation, shown as a card on Today; nil while yesterday's lines are learning.
+    var yesterdaySummary: DaySummary? { snapshot?.yesterdaySummary }
+
     /// Reads today from the database for as long as the screen is there; the database tells it when anything changes.
     /// The view restarts it when the day changes.
     func observe() async {

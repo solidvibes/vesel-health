@@ -21,7 +21,7 @@ final class MovingClock: VeselClock {
 }
 
 /// Stress readings worked out on read for Trends, on the same days as `StressUpdaterTests`: ten calm-to-stressed readings
-/// a day on 1–7 October, and three on the 8th (levels 67.0 at 10:00, 14.8 at 11:00, 40.4 at 12:00).
+/// a day on 1–7 October, and three on the 8th (levels 59.2 at 10:00, 0 at 11:00, 26.3 at 12:00).
 struct StressReadingsTests {
     let berlin = TimeZone(identifier: "Europe/Berlin")!
     let stored: StressUpdaterTests
@@ -57,7 +57,7 @@ struct StressReadingsTests {
             let levels = inHour.map(\.level)
             #expect(abs(levels.reduce(0, +) / Double(levels.count) - hourly.value) < 1e-9)
         }
-        #expect(abs(found[0].level - 67.04) < 0.01)
+        #expect(abs(found[0].level - 59.24) < 0.01)
         #expect(abs(found[0].baseline.baseline - StressUpdaterTests.baseline) < 1e-9)
     }
 

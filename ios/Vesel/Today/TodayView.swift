@@ -118,6 +118,9 @@ struct TodayView: View {
                 if state.morningCard == .none {
                     if let headline = model.headline {
                         headlineBlock(headline)
+                        if let summary = model.yesterdaySummary {
+                            DaySummaryCard(summary: summary)
+                        }
                         GlassCard {
                             LineRow(
                                 title: "Stress", value: model.calmRingText(at: environment.clock.now), verdict: model.snapshot?.lines.calm,
@@ -268,6 +271,10 @@ struct TodayView: View {
                 }
             } else if let headline = model.headline {
                 headlineBlock(headline)
+                    .opacity(progress != nil ? 0.55 : 1)
+            }
+            if let summary = model.yesterdaySummary {
+                DaySummaryCard(summary: summary)
                     .opacity(progress != nil ? 0.55 : 1)
             }
             TimelineView(.periodic(from: .now, by: 30)) { _ in

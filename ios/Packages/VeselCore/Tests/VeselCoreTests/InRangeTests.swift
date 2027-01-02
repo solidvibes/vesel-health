@@ -128,14 +128,14 @@ struct InRangeTests {
     }
 
     @Test func calmIsInsideUpToTheAllowance() {
-        // Mean 5, SD 3: mean + SD is 8, so the 15-minute floor is the allowance; the track runs 0 to 30.
+        // Mean 5, SD 3: mean + SD is 8, so the 30-minute floor is the allowance; the track runs 0 to 60.
         let verdict = InRange.calm(minutes: 10, previous: [2, 8, 2, 8, 2, 8, 2, 8])
         #expect(verdict.state == .inside)
-        #expect(verdict.normal == LineNormal(high: 15))
-        #expect(near(verdict.scale?.dot, 10.0 / 30))
+        #expect(verdict.normal == LineNormal(high: 30))
+        #expect(near(verdict.scale?.dot, 10.0 / 60))
         #expect(
             verdict.explanation.text
-                == "10 m of high stress; your usual is up to 15 m (mean + 1 SD of your previous 8 days, at least 15 m), so this day is inside it.")
+                == "10 m of high stress; your usual is up to 30 m (mean + 1 SD of your previous 8 days, at least 30 m), so this day is inside it.")
     }
 
     @Test func calmAboveTheAllowanceIsOutside() {
@@ -153,14 +153,14 @@ struct InRangeTests {
         #expect(near(above.scale?.dot, 0.75))
         #expect(
             above.explanation.text
-                == "45 m of high stress; your usual is up to 30 m (mean + 1 SD of your previous 8 days, at least 15 m), so this day is above it.")
+                == "45 m of high stress; your usual is up to 30 m (mean + 1 SD of your previous 8 days, at least 30 m), so this day is above it.")
         #expect(near(InRange.calm(minutes: 90, previous: previous).scale?.dot, 1))
     }
 
-    @Test func calmWithAnAllZeroHistoryAllowsFifteenMinutes() {
+    @Test func calmWithAnAllZeroHistoryAllowsThirtyMinutes() {
         let verdict = InRange.calm(minutes: 20, previous: Array(repeating: 0, count: 7))
-        #expect(verdict.normal == LineNormal(high: 15))
-        #expect(verdict.state == .above)
+        #expect(verdict.normal == LineNormal(high: 30))
+        #expect(verdict.state == .inside)
     }
 
     @Test func calmLearnsForSevenDaysAndIsEmptyForADayThatDoesNotCount() {

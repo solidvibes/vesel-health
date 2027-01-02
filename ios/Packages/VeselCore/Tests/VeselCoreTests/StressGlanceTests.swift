@@ -22,7 +22,7 @@ struct StressGlanceTests {
 
     @Test func aRecentReadingShowsItsLevel() {
         let glance = StressGlance(days: 7, now: now(level: 70, startedAgo: 29 * 60), at: moment)
-        #expect(glance == StressGlance(ringText: "High", rowText: "High · 70"))
+        #expect(glance == StressGlance(ringText: "Moderate", rowText: "Moderate · 70"))
     }
 
     @Test func aReadingOlderThanThirtyMinutesIsNotNow() {

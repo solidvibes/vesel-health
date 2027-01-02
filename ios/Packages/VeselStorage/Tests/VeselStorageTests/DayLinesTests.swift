@@ -104,8 +104,8 @@ struct DayLinesTests {
         let byDay = try await lines(from: "2026-10-01", through: "2026-10-09")
 
         let calm = try #require(byDay[today]?.calm)
-        // Seven days of 10 m: mean 10, SD 0, so the 15-minute floor is the allowance; 45 is above it.
-        #expect(calm.normal == LineNormal(high: 15))
+        // Seven days of 10 m: mean 10, SD 0, so the 30-minute floor is the allowance; 45 is above it.
+        #expect(calm.normal == LineNormal(high: 30))
         #expect(calm.state == .above)
         #expect(calm.explanation.inputs.first { $0.name == "days" }?.value == 7)
         #expect(byDay[today]?.highMinutes == 45)
