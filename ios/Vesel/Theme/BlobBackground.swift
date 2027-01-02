@@ -12,27 +12,36 @@ struct BlobBackground: View {
     var body: some View {
         ZStack {
             Theme.Palette.background
-            radial(Theme.Palette.sleep, opacity: 0.10, radius: 400)
-                .offset(x: 80, y: -300)
-            radial(Theme.Palette.recovery, opacity: 0.07, radius: 280)
-                .offset(x: -100, y: -250)
+
+            // Sleep blue wash, top right
+            RadialGradient(
+                colors: [Theme.Palette.sleep.opacity(0.12), Theme.Palette.sleep.opacity(0.04), .clear],
+                center: UnitPoint(x: 0.75, y: 0.05),
+                startRadius: 0,
+                endRadius: 500
+            )
+
+            // Recovery green wash, top left
+            RadialGradient(
+                colors: [Theme.Palette.recovery.opacity(0.08), Theme.Palette.recovery.opacity(0.03), .clear],
+                center: UnitPoint(x: 0.2, y: 0.0),
+                startRadius: 0,
+                endRadius: 400
+            )
+
             if warm {
-                radial(Theme.Palette.stress, opacity: 0.18, radius: 440)
-                    .offset(x: 80, y: -220)
+                // Stress glow at the top for Today's "something's off"
+                RadialGradient(
+                    colors: [Theme.Palette.stress.opacity(0.15), Theme.Palette.stress.opacity(0.05), .clear],
+                    center: UnitPoint(x: 0.5, y: 0.0),
+                    startRadius: 0,
+                    endRadius: 600
+                )
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .ignoresSafeArea()
         .accessibilityHidden(true)
-    }
-
-    private func radial(_ color: Color, opacity: Double, radius: CGFloat) -> some View {
-        RadialGradient(
-            colors: [color.opacity(opacity), color.opacity(opacity * 0.4), .clear],
-            center: .center,
-            startRadius: 0,
-            endRadius: radius
-        )
-        .frame(width: radius * 2, height: radius * 2)
     }
 }
 
