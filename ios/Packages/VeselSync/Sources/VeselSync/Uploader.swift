@@ -77,13 +77,20 @@ public struct Uploader: Sendable {
         }
     }
 
-    /// Splits a page so each batch stays under the size limit. A row too big to ever fit stays queued.
+    /// Splits a page so each batch stays under the size limit. A row too big for a shared batch
+    /// (raw band files run to tens of MB) goes alone in its own batch; only a row over
+    /// `maxRowBytes` stays queued.
     static func batches(_ page: [PendingUpload]) -> [[PendingUpload]] {
         var batches: [[PendingUpload]] = []
         var current: [PendingUpload] = []
         var bytes = 0
         for row in page {
-            guard let size = try? UploadFormat.encode(UploadFormat.Row(row)).count, size < UploadFormat.bytesPerBatch else { continue }
+            guard let size = try? UploadFormat.encode(UploadFormat.Row(row)).count else { continue }
+            if size >= UploadFormat.bytesPerBatch {
+                if !current.isEmpty { batches.append(current); current = []; bytes = 0 }
+                if size < UploadFormat.maxRowBytes { batches.append([row]) }
+                continue
+            }
             if bytes + size > UploadFormat.bytesPerBatch, !current.isEmpty {
                 batches.append(current)
                 current = []

@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from tests.conftest import FakeClock, RowFactory
+from vesel_server.models import MAX_BODY_BYTES
 
 
 def _post(client: TestClient, auth: dict[str, str], body: object) -> int:
@@ -65,8 +66,8 @@ def test_over_1000_rows_is_413(client: TestClient, auth: dict[str, str], make_ro
     assert _post(client, auth, {"schema": 1, "table": "night", "rows": make_rows(1000)}) == 200
 
 
-def test_over_5_mb_is_413(client: TestClient, auth: dict[str, str]) -> None:
-    big = {"schema": 1, "table": "night", "rows": [{"key": "a", "data": {"blob": "x" * (5 * 1024 * 1024)}}]}
+def test_over_body_limit_is_413(client: TestClient, auth: dict[str, str]) -> None:
+    big = {"schema": 1, "table": "night", "rows": [{"key": "a", "data": {"blob": "x" * MAX_BODY_BYTES}}]}
     assert _post(client, auth, big) == 413
     assert client.get("/v1/status", headers=auth).json()["rows"] == 0
 
@@ -86,9 +87,9 @@ def test_malformed_batches_are_422(client: TestClient, auth: dict[str, str]) -> 
     assert response.status_code == 422
 
 
-def test_over_5_mb_without_content_length_is_413(client: TestClient, auth: dict[str, str]) -> None:
+def test_over_body_limit_without_content_length_is_413(client: TestClient, auth: dict[str, str]) -> None:
     def chunks() -> Iterator[bytes]:
-        for _ in range(6):
+        for _ in range(MAX_BODY_BYTES // (1024 * 1024) + 1):
             yield b"x" * (1024 * 1024)
 
     response = client.post("/v1/batches", headers=auth, content=chunks())

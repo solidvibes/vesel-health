@@ -2,7 +2,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 SCHEMA_VERSION = 1
 MAX_ROWS = 1000
-MAX_BODY_BYTES = 5 * 1024 * 1024
+# Raw band files run to tens of MB and travel alone in their own batch.
+MAX_BODY_BYTES = 64 * 1024 * 1024
 
 
 class Row(BaseModel):
