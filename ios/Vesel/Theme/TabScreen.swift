@@ -70,13 +70,15 @@ struct TabScreen<Accessory: View, Content: View>: View {
 /// navigation destination interferes with the native push/pop transition.
 struct TopFade: View {
     var body: some View {
-        LinearGradient(
-            colors: [Theme.Palette.background, Theme.Palette.background.opacity(0)],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .frame(height: 120)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        VStack(spacing: 0) {
+            LinearGradient(
+                colors: [Theme.Palette.background, Theme.Palette.background.opacity(0)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 120)
+            Spacer()
+        }
         .ignoresSafeArea(edges: .top)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
